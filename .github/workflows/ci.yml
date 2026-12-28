@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Linux, os: ubuntu-latest, options: ""}
+          - {name: Linux without SIMD, os: ubuntu-latest, options: -DTINYINFER_NATIVE=OFF}
+          - {name: macOS, os: macos-latest, options: -DTINYINFER_WERROR=ON}
+          - {name: Address and undefined behaviour sanitizers, os: ubuntu-latest,
+             options: "-DTINYINFER_SANITIZE=address,undefined -DCMAKE_BUILD_TYPE=RelWithDebInfo"}
+          - {name: Thread sanitizer, os: ubuntu-latest,
+             options: "-DTINYINFER_SANITIZE=thread -DCMAKE_BUILD_TYPE=RelWithDebInfo"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: models-${{ hashFiles('scripts/download_model.sh') }}
+          enableCrossOsArchive: true
+      - run: ./scripts/download_model.sh
+      - run: cmake -B build ${{ matrix.options }}
+      - run: cmake --build build --parallel 4
+      - run: ctest --test-dir build --output-on-failure
+
+  install:
+    name: find_package from another project
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build -DTINYINFER_BUILD_TESTS=OFF -DBUILD_SHARED_LIBS=ON
+      - run: cmake --build build --parallel 4
+      - run: cmake --install build --prefix "$PWD/prefix"
+      - run: cmake -S tests/consumer -B consumer -DCMAKE_PREFIX_PATH="$PWD/prefix"
+      - run: cmake --build consumer
+      - run: ./consumer/consumer
