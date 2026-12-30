@@ -135,4 +135,4 @@ the engine. Licensed under the [MIT license](LICENSE).
 
 ---
 
-This README was written with [Claude](https://claude.com/claude-code).
+This project, including the code and this README, was built with [Claude](https://claude.com/claude-code).
